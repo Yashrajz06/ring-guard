@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:rw_ingestion_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+ringwatch:
+  ingestion:
+    hash-secret: test-secret-ringwatch-hmac-key-at-least-32-bytes
+    max-payload-bytes: 2048
+    rate-limit-per-second: 5000
+    rate-limit-burst: 5000
+    outbox:
+      scheduling-enabled: false
+      batch-size: 50
+      max-attempts: 5
+      send-timeout-ms: 1000
+    archive:
+      enabled: false
+

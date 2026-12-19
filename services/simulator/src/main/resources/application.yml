@@ -1,0 +1,41 @@
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: simulator
+  datasource:
+    url: jdbc:postgresql://${RW_POSTGRES_HOST:localhost}:${RW_POSTGRES_PORT:5438}/${RW_SIM_DB:rw_sim}
+    username: ${RW_SIM_DB_USER:rw_sim}
+    password: ${RW_SIM_DB_PASSWORD:rw_sim}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+ringwatch:
+  simulator:
+    ingestion-base-url: ${RW_INGESTION_URL:http://localhost:8081}
+    case-service-base-url: ${RW_CASE_URL:http://localhost:8084}
+    auth-token: ${RW_SIM_AUTH_TOKEN:}
+    default-events-per-second: 50
+    ring-detection-overlap-threshold: 0.50
+    http-connect-timeout: 3s
+    http-read-timeout: 5s
+

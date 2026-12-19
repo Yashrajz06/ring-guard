@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:rw_cases_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+ringwatch:
+  cases:
+    jwt-secret: test-only-ringwatch-jwt-signing-secret-key-at-least-32-bytes
+    access-token-ttl-seconds: 900
+    refresh-token-ttl-seconds: 604800
+    consumer-enabled: false
+    outbox-relay-enabled: false
+    outbox-poll-interval-ms: 200
+    outbox-batch-size: 100
+    seed-demo-analysts: true
+

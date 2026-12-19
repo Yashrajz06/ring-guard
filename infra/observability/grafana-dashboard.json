@@ -1,0 +1,40 @@
+{
+  "title": "RingWatch — Real-Time Fraud Graph Observability",
+  "uid": "ringwatch-main",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Live Graph Vertices, Edges, Clusters & Supernodes",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "ringwatch_graph_nodes", "legendFormat": "Nodes" },
+        { "expr": "ringwatch_graph_edges", "legendFormat": "Edges" },
+        { "expr": "ringwatch_graph_clusters", "legendFormat": "Active Clusters" },
+        { "expr": "ringwatch_graph_supernodes", "legendFormat": "Supernodes" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Graph Builder Event Throughput & Deduplication Rate",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "rate(ringwatch_graph_events_processed_total[1m])", "legendFormat": "Processed / sec" },
+        { "expr": "rate(ringwatch_graph_events_duplicate_total[1m])", "legendFormat": "Deduplicated / sec" },
+        { "expr": "rate(ringwatch_graph_events_late_total[1m])", "legendFormat": "Late / sec" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Risk Scoring Alerts Raised & Decisions Processed",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "ringwatch_scoring_clusters_scored_total", "legendFormat": "Clusters Scored" },
+        { "expr": "ringwatch_scoring_alerts_raised_total", "legendFormat": "Alerts Raised" },
+        { "expr": "ringwatch_scoring_decisions_processed_total", "legendFormat": "Analyst Decisions" }
+      ]
+    }
+  ]
+}
+

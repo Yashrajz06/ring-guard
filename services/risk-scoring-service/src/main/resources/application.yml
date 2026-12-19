@@ -1,0 +1,68 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  application:
+    name: risk-scoring-service
+  datasource:
+    url: jdbc:postgresql://${RW_POSTGRES_HOST:localhost}:${RW_POSTGRES_PORT:5438}/${RW_SCORING_DB:rw_scoring}
+    username: ${RW_SCORING_DB_USER:rw_scoring}
+    password: ${RW_SCORING_DB_PASSWORD:rw_scoring}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${RW_KAFKA_BOOTSTRAP:localhost:19092}
+    consumer:
+      group-id: ${RW_SCORING_CONSUMER_GROUP:rw-risk-scoring}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+ringwatch:
+  scoring:
+    hash-secret: ${RW_HASH_SECRET:dev-only-ringwatch-hmac-secret-key-change-in-prod-2026}
+    graph-builder-base-url: ${RW_GRAPH_BUILDER_URL:http://localhost:8082}
+    alert-threshold: 0.65
+    alert-cooldown-delta: 0.05
+    squashing-steepness: 1.35
+    burst-window-minutes: 60
+    propagation-max-depth: 3
+    propagation-decay: 0.50
+    weight-normalization-cap: 6.25
+    dismissal-decay-factor: 0.90
+    min-pattern-multiplier: 0.50
+    consumer-enabled: true
+    outbox-relay-enabled: true
+    outbox-poll-interval-ms: 200
+    outbox-batch-size: 100
+    weights:
+      account-count: 0.25
+      accounts-per-device: 0.45
+      creation-burst: 0.35
+      shared-card-ratio: 0.40
+      chargeback-rate: 0.45
+      velocity: 0.20
+      confirmed-fraud-neighbors: 0.60
+      avg-edge-weight: 0.25
+

@@ -1,0 +1,12 @@
+ringwatch:
+  gateway:
+    jwt-secret: test-only-ringwatch-jwt-signing-secret-key-at-least-32-bytes
+    ingestion-url: http://localhost:8081
+    graph-builder-url: http://localhost:8082
+    risk-scoring-url: http://localhost:8083
+    case-service-url: http://localhost:8084
+    simulator-url: http://localhost:8085
+    rate-limit-capacity: 500
+    rate-limit-refill-per-second: 250
+    allowed-origins: http://localhost:3000
+
