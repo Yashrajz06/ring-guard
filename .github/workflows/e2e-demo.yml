@@ -1,0 +1,143 @@
+name: RingWatch E2E Demo & Evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Deterministic PRNG seed"
+        required: true
+        default: "42"
+        type: string
+      pattern:
+        description: "Injected fraud ring pattern"
+        required: true
+        default: "ACCOUNT_FARM"
+        type: choice
+        options:
+          - ACCOUNT_FARM
+          - CARD_TESTING
+          - MULE_NETWORK
+          - SLOW_BURN_RING
+      ring_size:
+        description: "Number of accounts in the injected fraud ring"
+        required: true
+        default: "25"
+        type: string
+      events_per_second:
+        description: "Simulator target event rate"
+        required: true
+        default: "200"
+        type: string
+
+jobs:
+  e2e-pipeline:
+    name: Run Full Stack & Fraud Ring Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Start Infrastructure (Kafka, PostgreSQL, Redis)
+        run: |
+          cp infra/.env.example infra/.env
+          docker compose -f infra/docker-compose.yml up -d
+          for i in $(seq 1 30); do
+            if docker compose -f infra/docker-compose.yml ps | grep -q "rw-kafka.*healthy" && \
+               docker compose -f infra/docker-compose.yml ps | grep -q "rw-postgres.*healthy"; then
+              echo "Infrastructure is healthy"
+              break
+            fi
+            sleep 3
+          done
+          docker compose -f infra/docker-compose.yml ps
+
+      - name: Build and Start All 6 Backend Microservices
+        run: |
+          mvn -B package -DskipTests
+          chmod +x scripts/start-backend.sh scripts/stop-backend.sh
+          ./scripts/start-backend.sh
+
+      - name: Wait for All Microservices to Pass Health Checks
+        run: |
+          for port in 8080 8081 8082 8083 8084 8085; do
+            for i in $(seq 1 30); do
+              code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${port}/actuator/health" || true)
+              if [ "$code" = "200" ]; then
+                echo "Port $port healthy"
+                break
+              fi
+              sleep 2
+            done
+          done
+
+      - name: Authenticate, Inject Seeded Fraud Ring & Inspect Results
+        run: |
+          set -euo pipefail
+          TOKEN=$(curl -sf -X POST http://localhost:8080/v1/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"email":"admin@ringwatch.io","password":"RingWatch#2026"}' | jq -r '.access_token')
+
+          SCEN_RESP=$(curl -sf -X POST http://localhost:8080/v1/sim/scenarios \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{
+              \"seed\": ${{ inputs.seed }},
+              \"events_per_second\": ${{ inputs.events_per_second }},
+              \"rings\": [{
+                \"pattern\": \"${{ inputs.pattern }}\",
+                \"ring_size\": ${{ inputs.ring_size }}
+              }]
+            }")
+          SCEN_ID=$(echo "$SCEN_RESP" | jq -r '.id')
+          echo "Started scenario: $SCEN_ID"
+
+          # Wait for simulator + Kafka + Graph Builder + Risk Scoring + Case Service pipeline
+          sleep 15
+
+          GRAPH_STATS=$(curl -sf http://localhost:8080/v1/graph/stats -H "Authorization: Bearer $TOKEN")
+          CLUSTERS=$(curl -sf http://localhost:8080/v1/clusters -H "Authorization: Bearer $TOKEN")
+          ALERTS=$(curl -sf http://localhost:8080/v1/alerts -H "Authorization: Bearer $TOKEN")
+
+          {
+            echo "## RingWatch E2E Run Summary"
+            echo "- **Scenario ID:** \`$SCEN_ID\` (seed=${{ inputs.seed }}, pattern=${{ inputs.pattern }}, size=${{ inputs.ring_size }})"
+            echo ""
+            echo "### Graph Stats"
+            echo '```json'
+            echo "$GRAPH_STATS" | jq .
+            echo '```'
+            echo "### Detected Clusters"
+            echo '```json'
+            echo "$CLUSTERS" | jq .
+            echo '```'
+            echo "### Raised Alerts & Explanations"
+            echo '```json'
+            echo "$ALERTS" | jq .
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          ALERT_COUNT=$(echo "$ALERTS" | jq '.total_elements')
+          echo "Total alerts raised: $ALERT_COUNT"
+          test "$ALERT_COUNT" -ge 1
+
+      - name: Upload Service Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ringwatch-service-logs
+          path: /tmp/ringwatch-logs/*.log
+
+      - name: Stop Services & Infrastructure
+        if: always()
+        run: |
+          ./scripts/stop-backend.sh || true
+          docker compose -f infra/docker-compose.yml down -v || true
+
